@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard – Auditoria Processo Sopro PEAD</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #0f1923;
+    color: #e0e6f0;
+    min-height: 100vh;
+  }
+
+  header {
+    background: linear-gradient(135deg, #1a2a3a 0%, #0d2035 100%);
+    border-bottom: 2px solid #1e90ff33;
+    padding: 22px 32px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  header .logo {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, #1e90ff, #00c8ff);
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+  }
+  header h1 { font-size: 1.35rem; font-weight: 700; color: #fff; }
+  header p { font-size: 0.82rem; color: #7a99b8; margin-top: 2px; }
+
+  .filters {
+    background: #132030;
+    border-bottom: 1px solid #1e3550;
+    padding: 16px 32px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px;
+    align-items: flex-end;
+  }
+  .filter-group label {
+    display: block;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #7a99b8;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+  }
+  .filter-group select {
+    background: #0f1923;
+    border: 1px solid #1e3550;
+    color: #e0e6f0;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    cursor: pointer;
+    min-width: 160px;
+    outline: none;
+    transition: border-color .2s;
+  }
+  .filter-group select:focus { border-color: #1e90ff; }
+
+  .btn-reset {
+    background: #1e3550;
+    color: #7ab8ff;
+    border: 1px solid #1e90ff44;
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background .2s;
+    height: 37px;
+  }
+  .btn-reset:hover { background: #1e4570; }
+
+  .kpi-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 20px 32px;
+  }
+  .kpi {
+    background: #132030;
+    border: 1px solid #1e3550;
+    border-radius: 12px;
+    padding: 16px 24px;
+    flex: 1;
+    min-width: 160px;
+    text-align: center;
+  }
+  .kpi .val {
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+  .kpi .lbl { font-size: 0.75rem; color: #7a99b8; margin-top: 6px; text-transform: uppercase; letter-spacing: .06em; }
+  .kpi.ok .val  { color: #22c55e; }
+  .kpi.nok .val { color: #ef4444; }
+  .kpi.temp .val { color: #f59e0b; }
+  .kpi.pot .val  { color: #1e90ff; }
+  .kpi.aud .val  { color: #a78bfa; }
+
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+    gap: 20px;
+    padding: 0 32px 32px;
+  }
+  .card {
+    background: #132030;
+    border: 1px solid #1e3550;
+    border-radius: 14px;
+    padding: 20px 22px;
+  }
+  .card h2 {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: #b8d0ea;
+    text-transform: uppercase;
+    letter-spacing: .06em;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card h2 span { font-size: 1.1rem; }
+  .chart-wrap { position: relative; height: 260px; }
+
+  .table-card { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th {
+    background: #0f1923;
+    color: #7a99b8;
+    text-transform: uppercase;
+    font-size: 0.72rem;
+    letter-spacing: .06em;
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid #1e3550;
+  }
+  td { padding: 9px 12px; border-bottom: 1px solid #1a2a3a; }
+  tr:hover td { background: #1a2a3a; }
+  .badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 99px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+  .badge.ok  { background: #14532d55; color: #22c55e; border: 1px solid #22c55e44; }
+  .badge.nok { background: #7f1d1d55; color: #ef4444; border: 1px solid #ef444444; }
+
+  @media (max-width: 600px) {
+    .charts-grid { grid-template-columns: 1fr; padding: 0 12px 24px; }
+    .kpi-bar { padding: 16px 12px; }
+    .filters { padding: 12px; }
+    header { padding: 16px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🏭</div>
+  <div>
+    <h1>Auditoria de Processo – Sopro PEAD</h1>
+    <p>Indicadores de qualidade e parâmetros por sopradora</p>
+  </div>
+</header>
+
+<div class="filters">
+  <div class="filter-group">
+    <label>Data</label>
+    <select id="filtroData">
+      <option value="all">Todas as datas</option>
+    </select>
+  </div>
+  <div class="filter-group">
+    <label>Sopradora</label>
+    <select id="filtroSopradora">
+      <option value="all">Todas as sopradoras</option>
+    </select>
+  </div>
+  <button class="btn-reset" onclick="resetFiltros()">↺ Limpar filtros</button>
+</div>
+
+<div class="kpi-bar">
+  <div class="kpi aud"><div class="val" id="kpiAud">—</div><div class="lbl">Auditorias</div></div>
+  <div class="kpi ok"> <div class="val" id="kpiOk">—</div><div class="lbl">Total OK</div></div>
+  <div class="kpi nok"><div class="val" id="kpiNok">—</div><div class="lbl">Total Não OK</div></div>
+  <div class="kpi temp"><div class="val" id="kpiTemp">—</div><div class="lbl">Temp. Média (°C)</div></div>
+  <div class="kpi pot"><div class="val" id="kpiPot">—</div><div class="lbl">Pot. Médio Mesa 01</div></div>
+</div>
+
+<div class="charts-grid">
+
+  <div class="card">
+    <h2><span>✅</span> OK vs Não OK por Sopradora</h2>
+    <div class="chart-wrap"><canvas id="chartOkNok"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2><span>🌡️</span> Temperatura da Massa por Sopradora (°C)</h2>
+    <div class="chart-wrap"><canvas id="chartTemp"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2><span>🎛️</span> Potenciômetro Extrusora – Mesa 01</h2>
+    <div class="chart-wrap"><canvas id="chartPot1"></canvas></div>
+  </div>
+
+  <div class="card">
+    <h2><span>🎛️</span> Potenciômetro Extrusora – Mesa 02</h2>
+    <div class="chart-wrap"><canvas id="chartPot2"></canvas></div>
+  </div>
+
+  <div class="card table-card">
+    <h2><span>📋</span> Registros Detalhados</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th><th>Sopradora</th><th>Temp. Massa (°C)</th>
+          <th>Pot. Mesa 01</th><th>Pot. Mesa 02</th><th>OK</th><th>Não OK</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="tableBody"></tbody>
+    </table>
+  </div>
+
+</div>
+
+<script>
+const RAW = [{"data":"2026-04-22","sopradora":"SOP-055","temperatura":194.0,"pot_mesa1":65.0,"pot_mesa2":65.7,"n_ok":31,"n_nao_ok":0},{"data":"2026-04-22","sopradora":"SOP-070","temperatura":189.0,"pot_mesa1":89.7,"pot_mesa2":null,"n_ok":31,"n_nao_ok":0},{"data":"2026-04-22","sopradora":"SOP-067","temperatura":206.0,"pot_mesa1":78.7,"pot_mesa2":null,"n_ok":30,"n_nao_ok":1},{"data":"2026-04-22","sopradora":"SOP-058","temperatura":200.0,"pot_mesa1":36.2,"pot_mesa2":null,"n_ok":29,"n_nao_ok":2},{"data":"2026-04-22","sopradora":"SOP-041","temperatura":205.0,"pot_mesa1":76.0,"pot_mesa2":79.0,"n_ok":30,"n_nao_ok":1},{"data":"2026-04-23","sopradora":"SOP-056","temperatura":203.0,"pot_mesa1":42.0,"pot_mesa2":41.7,"n_ok":30,"n_nao_ok":1},{"data":"2026-04-23","sopradora":"SOP-049","temperatura":200.0,"pot_mesa1":95.0,"pot_mesa2":null,"n_ok":31,"n_nao_ok":0},{"data":"2026-04-23","sopradora":"SOP-077","temperatura":204.0,"pot_mesa1":56.3,"pot_mesa2":null,"n_ok":31,"n_nao_ok":0},{"data":"2026-04-23","sopradora":"SOP-086","temperatura":190.0,"pot_mesa1":56.5,"pot_mesa2":null,"n_ok":29,"n_nao_ok":2}];
+
+// Populate filters
+const datas = [...new Set(RAW.map(r=>r.data))].sort();
+const sopradoras = [...new Set(RAW.map(r=>r.sopradora))].sort();
+const selData = document.getElementById('filtroData');
+const selSop  = document.getElementById('filtroSopradora');
+datas.forEach(d => { const o=document.createElement('option'); o.value=d; o.textContent=d.split('-').reverse().join('/'); selData.appendChild(o); });
+sopradoras.forEach(s => { const o=document.createElement('option'); o.value=s; o.textContent=s; selSop.appendChild(o); });
+
+let charts = {};
+
+function getFiltered() {
+  const d = selData.value, s = selSop.value;
+  return RAW.filter(r => (d==='all'||r.data===d) && (s==='all'||r.sopradora===s));
+}
+
+const COLORS = {
+  ok:    '#22c55e',
+  nok:   '#ef4444',
+  temp:  '#f59e0b',
+  pot1:  '#1e90ff',
+  pot2:  '#a78bfa',
+  grid:  '#1e3550',
+  tick:  '#7a99b8',
+};
+
+const baseChartOpts = (yLabel='') => ({
+  responsive: true,
+  maintainAspectRatio: false,
+  plugins: {
+    legend: { labels: { color: '#b8d0ea', font: { size: 11 } } },
+    tooltip: { backgroundColor: '#0f1923', borderColor: '#1e3550', borderWidth: 1, titleColor: '#fff', bodyColor: '#b8d0ea' }
+  },
+  scales: {
+    x: { ticks: { color: COLORS.tick, font:{size:10} }, grid: { color: COLORS.grid } },
+    y: { ticks: { color: COLORS.tick, font:{size:10} }, grid: { color: COLORS.grid }, title: { display:!!yLabel, text:yLabel, color:COLORS.tick, font:{size:10} } }
+  }
+});
+
+function destroyChart(id) { if(charts[id]) { charts[id].destroy(); delete charts[id]; } }
+
+function buildCharts() {
+  const data = getFiltered();
+  const sops = [...new Set(data.map(r=>r.sopradora))].sort();
+
+  // KPIs
+  const totalOk  = data.reduce((a,r)=>a+r.n_ok,0);
+  const totalNok = data.reduce((a,r)=>a+r.n_nao_ok,0);
+  const temps    = data.filter(r=>r.temperatura!=null).map(r=>r.temperatura);
+  const pot1s    = data.filter(r=>r.pot_mesa1!=null).map(r=>r.pot_mesa1);
+  document.getElementById('kpiAud').textContent  = data.length;
+  document.getElementById('kpiOk').textContent   = totalOk;
+  document.getElementById('kpiNok').textContent  = totalNok;
+  document.getElementById('kpiTemp').textContent = temps.length ? (temps.reduce((a,b)=>a+b,0)/temps.length).toFixed(1) : '—';
+  document.getElementById('kpiPot').textContent  = pot1s.length ? (pot1s.reduce((a,b)=>a+b,0)/pot1s.length).toFixed(1) : '—';
+
+  // ── Chart 1: OK vs Não OK stacked bar ──
+  destroyChart('okNok');
+  const okVals  = sops.map(s => { const r=data.find(x=>x.sopradora===s); return r?r.n_ok:0; });
+  const nokVals = sops.map(s => { const r=data.find(x=>x.sopradora===s); return r?r.n_nao_ok:0; });
+  charts['okNok'] = new Chart(document.getElementById('chartOkNok'), {
+    type: 'bar',
+    data: {
+      labels: sops,
+      datasets: [
+        { label: 'OK',     data: okVals,  backgroundColor: COLORS.ok+'cc',  borderRadius:4, stack:'s' },
+        { label: 'Não OK', data: nokVals, backgroundColor: COLORS.nok+'cc', borderRadius:4, stack:'s' },
+      ]
+    },
+    options: { ...baseChartOpts('Qtd. Itens'), plugins: { ...baseChartOpts().plugins, tooltip: { ...baseChartOpts().plugins.tooltip } } }
+  });
+
+  // ── Chart 2: Temperatura ──
+  destroyChart('temp');
+  const tempVals = sops.map(s => { const r=data.find(x=>x.sopradora===s); return r?.temperatura??null; });
+  charts['temp'] = new Chart(document.getElementById('chartTemp'), {
+    type: 'bar',
+    data: {
+      labels: sops,
+      datasets: [{
+        label: 'Temperatura (°C)',
+        data: tempVals,
+        backgroundColor: sops.map((_,i)=>`hsla(${35+i*12},90%,55%,0.80)`),
+        borderRadius: 5,
+      }]
+    },
+    options: {
+      ...baseChartOpts('°C'),
+      plugins: { ...baseChartOpts().plugins, legend:{display:false} },
+      scales: { ...baseChartOpts('°C').scales, y: { ...baseChartOpts('°C').scales.y, min: 180 } }
+    }
+  });
+
+  // ── Chart 3: Potenciômetro Mesa 01 ──
+  destroyChart('pot1');
+  const pot1Vals = sops.map(s => { const r=data.find(x=>x.sopradora===s); return r?.pot_mesa1??null; });
+  charts['pot1'] = new Chart(document.getElementById('chartPot1'), {
+    type: 'bar',
+    data: {
+      labels: sops,
+      datasets: [{
+        label: 'Potenciômetro Mesa 01',
+        data: pot1Vals,
+        backgroundColor: sops.map((_,i)=>`hsla(${210+i*15},80%,55%,0.80)`),
+        borderRadius: 5,
+      }]
+    },
+    options: {
+      ...baseChartOpts('%'),
+      plugins: { ...baseChartOpts().plugins, legend:{display:false} },
+      scales: { ...baseChartOpts('%').scales, y: { ...baseChartOpts('%').scales.y, min: 0, max: 100 } }
+    }
+  });
+
+  // ── Chart 4: Potenciômetro Mesa 02 ──
+  destroyChart('pot2');
+  const sops2 = sops.filter(s=>data.find(x=>x.sopradora===s)?.pot_mesa2!=null);
+  const pot2Vals = sops2.map(s => data.find(x=>x.sopradora===s).pot_mesa2);
+  charts['pot2'] = new Chart(document.getElementById('chartPot2'), {
+    type: 'bar',
+    data: {
+      labels: sops2.length ? sops2 : ['—'],
+      datasets: [{
+        label: 'Potenciômetro Mesa 02',
+        data: sops2.length ? pot2Vals : [0],
+        backgroundColor: sops2.map((_,i)=>`hsla(${270+i*20},70%,65%,0.80)`),
+        borderRadius: 5,
+      }]
+    },
+    options: {
+      ...baseChartOpts('%'),
+      plugins: { ...baseChartOpts().plugins, legend:{display:false} },
+      scales: { ...baseChartOpts('%').scales, y: { ...baseChartOpts('%').scales.y, min: 0, max: 100 } }
+    }
+  });
+
+  // ── Table ──
+  const tbody = document.getElementById('tableBody');
+  tbody.innerHTML = '';
+  data.forEach(r => {
+    const isOk = r.n_nao_ok === 0;
+    tbody.innerHTML += `
+      <tr>
+        <td>${r.data.split('-').reverse().join('/')}</td>
+        <td><strong>${r.sopradora}</strong></td>
+        <td>${r.temperatura??'—'}</td>
+        <td>${r.pot_mesa1??'—'}</td>
+        <td>${r.pot_mesa2??'—'}</td>
+        <td style="color:#22c55e;font-weight:700">${r.n_ok}</td>
+        <td style="color:${r.n_nao_ok>0?'#ef4444':'#22c55e'};font-weight:700">${r.n_nao_ok}</td>
+        <td><span class="badge ${isOk?'ok':'nok'}">${isOk?'✔ OK':'✖ Não OK'}</span></td>
+      </tr>`;
+  });
+}
+
+function resetFiltros() {
+  selData.value = 'all';
+  selSop.value  = 'all';
+  buildCharts();
+}
+
+selData.addEventListener('change', buildCharts);
+selSop.addEventListener('change',  buildCharts);
+
+buildCharts();
+</script>
+</body>
+</html>
